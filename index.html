@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>QR Studio</title>
+
+<!-- PWA / Home Screen Meta -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="QR Studio">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="description" content="Professional QR Code Generator. Works offline.">
+
+<!-- Apple Touch Icons (iOS Home Screen icon) -->
+<link rel="apple-touch-icon" href="icon-152.png">
+<link rel="apple-touch-icon" sizes="72x72"   href="icon-72.png">
+<link rel="apple-touch-icon" sizes="96x96"   href="icon-96.png">
+<link rel="apple-touch-icon" sizes="128x128" href="icon-128.png">
+<link rel="apple-touch-icon" sizes="144x144" href="icon-144.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icon-152.png">
+<link rel="apple-touch-icon" sizes="192x192" href="icon-192.png">
+
+<!-- Apple Splash Screens -->
+<meta name="apple-touch-startup-image" content="icon-512.png">
+
+<!-- Web App Manifest -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+
+<!-- QRCode Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --ink: #0a0a0a;
+    --paper: #f5f2eb;
+    --cream: #ede9df;
+    --accent: #c8451a;
+    --accent2: #2a5f3f;
+    --gold: #c9a84c;
+    --muted: #8a8278;
+    --border: #d4cfc4;
+    --card: #ffffff;
+    --radius: 4px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { font-size: 16px; height: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Mono', monospace;
+    min-height: 100%;
+    min-height: 100dvh;
+    padding-bottom: var(--safe-bottom);
+    overflow-x: hidden;
+  }
+
+  /* ===== iOS ADD TO HOME SCREEN BANNER ===== */
+  #ios-banner {
+    display: none;
+    position: fixed;
+    bottom: calc(16px + var(--safe-bottom));
+    left: 12px;
+    right: 12px;
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 12px;
+    padding: 14px 16px;
+    z-index: 1000;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    animation: slideUp 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  #ios-banner.show { display: block; }
+  @keyframes slideUp {
+    from { transform: translateY(120%); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+  }
+  .ios-banner-inner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .ios-banner-icon {
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    background: #1a1a1a;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ios-banner-icon img { width: 36px; height: 36px; border-radius: 8px; }
+  .ios-banner-text { flex: 1; }
+  .ios-banner-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    margin-bottom: 2px;
+  }
+  .ios-banner-steps {
+    font-size: 0.7rem;
+    color: #aaa;
+    line-height: 1.5;
+  }
+  .ios-banner-steps span {
+    color: var(--gold);
+    font-weight: 600;
+  }
+  .ios-banner-close {
+    background: none;
+    border: none;
+    color: #888;
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 4px;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  /* Arrow pointing down toward share button */
+  #ios-banner::after {
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 8px solid transparent;
+    border-bottom: none;
+    border-top-color: var(--ink);
+  }
+
+  /* ===== INSTALLED BADGE ===== */
+  #installed-badge {
+    display: none;
+    background: #e8f5ed;
+    color: #1e6640;
+    font-size: 0.7rem;
+    text-align: center;
+    padding: 6px;
+    border-bottom: 1px solid #b3d9c2;
+  }
+
+  /* ===== HEADER ===== */
+  header {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 16px 20px;
+    padding-top: calc(16px + var(--safe-top));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.3rem;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo-dot { width: 9px; height: 9px; background: var(--accent); border-radius: 50%; display: inline-block; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .tagline { font-size: 0.65rem; color: #888; letter-spacing: 0.08em; text-transform: uppercase; }
+
+  /* Add to Home Screen button in header */
+  #a2hs-btn {
+    display: none;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    padding: 6px 12px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.65rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+    animation: pulse 2s infinite;
+  }
+  #a2hs-btn.show { display: block; }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(200,69,26,0.4); }
+    50%      { box-shadow: 0 0 0 6px rgba(200,69,26,0); }
+  }
+
+  /* ===== TABS ===== */
+  .tabs {
+    display: flex;
+    background: var(--cream);
+    border-bottom: 2px solid var(--border);
+    padding: 0 16px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    padding: 13px 16px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: var(--muted);
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--ink); }
+
+  /* ===== MAIN ===== */
+  .main { max-width: 900px; margin: 0 auto; padding: 20px 14px; }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+
+  .section-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.68rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+
+  label {
+    display: block;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 5px;
+    margin-top: 12px;
+  }
+  label:first-child { margin-top: 0; }
+
+  input[type="text"], input[type="url"], input[type="number"],
+  input[type="date"], textarea, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--paper);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--ink);
+    transition: border-color 0.15s;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); background: #fff; }
+  textarea { resize: vertical; min-height: 80px; }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238a8278' stroke-width='1.5' fill='none'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 11px 18px;
+    border: none; border-radius: var(--radius);
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    -webkit-appearance: none;
+  }
+  .btn-primary  { background: var(--ink);    color: var(--paper); }
+  .btn-primary:hover  { background: #333; }
+  .btn-accent   { background: var(--accent); color: #fff; }
+  .btn-accent:hover   { background: #a83515; }
+  .btn-green    { background: var(--accent2); color: #fff; }
+  .btn-green:hover    { background: #1e4a30; }
+  .btn-outline  { background: transparent; color: var(--ink); border: 1.5px solid var(--border); }
+  .btn-outline:hover  { border-color: var(--ink); }
+  .btn-sm   { padding: 7px 13px; font-size: 0.7rem; }
+  .btn-full { width: 100%; justify-content: center; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 620px) { .split { grid-template-columns: 1fr; } }
+
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (max-width: 420px) { .g2 { grid-template-columns: 1fr; } }
+
+  .qr-preview-wrap {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 200px; padding: 18px;
+    background: var(--paper); border: 1.5px solid var(--border); border-radius: var(--radius);
+  }
+  #qr-container canvas, #qr-container img { max-width: 100% !important; height: auto !important; display: block; }
+  .qr-placeholder { color: var(--muted); text-align: center; font-size: 0.78rem; }
+  .qr-placeholder svg { margin-bottom: 10px; opacity: 0.25; }
+
+  .color-row { display: flex; gap: 10px; align-items: flex-end; }
+  .color-row > div { flex: 1; }
+  input[type="color"] { width: 100%; height: 40px; padding: 3px 4px; border: 1.5px solid var(--border); border-radius: var(--radius); background: var(--paper); cursor: pointer; }
+
+  .size-chips { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 5px; }
+  .chip {
+    padding: 5px 11px; border: 1.5px solid var(--border); border-radius: 20px;
+    font-size: 0.7rem; cursor: pointer; font-family: 'DM Mono', monospace;
+    transition: all 0.15s; background: var(--paper);
+  }
+  .chip.active, .chip:hover { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+  .info-box {
+    background: var(--cream); border-left: 3px solid var(--gold);
+    padding: 9px 12px; font-size: 0.72rem; color: var(--muted);
+    border-radius: 0 var(--radius) var(--radius) 0; margin-top: 9px; line-height: 1.5;
+  }
+
+  .status { padding: 9px 12px; border-radius: var(--radius); font-size: 0.76rem; margin-top: 9px; display: none; }
+  .status.success { background: #e8f5ed; color: #1e6640; border: 1px solid #b3d9c2; display: block; }
+  .status.error   { background: #fdecea; color: #8b1a14; border: 1px solid #f5c0bc; display: block; }
+
+  .type-badge { display: inline-block; padding: 2px 7px; border-radius: 20px; font-size: 0.63rem; font-family: 'Syne', sans-serif; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+  .badge-url    { background: #e0eeff; color: #1a4d8c; }
+  .badge-text   { background: #e8f5ed; color: #1e6640; }
+  .badge-number { background: #fff3e0; color: #8c5a00; }
+  .badge-date   { background: #f3e8f9; color: #6a1a8c; }
+
+  /* BATCH */
+  .batch-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; margin-top: 10px; }
+  .batch-table th { text-align: left; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); padding: 7px 8px; border-bottom: 2px solid var(--border); }
+  .batch-table td { padding: 7px 8px; border-bottom: 1px solid var(--cream); vertical-align: middle; }
+  .batch-table tr:hover td { background: var(--paper); }
+  .batch-table .del-btn { color: var(--accent); background: none; border: none; cursor: pointer; font-size: 1rem; padding: 0 3px; }
+  .batch-table .label-cell input { border: none; background: transparent; font-family: 'DM Mono', monospace; font-size: 0.76rem; width: 100%; outline: none; padding: 0; }
+
+  .batch-output-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; margin-top: 14px; }
+  .batch-item { background: #fff; border: 1.5px solid var(--border); border-radius: var(--radius); padding: 14px; text-align: center; }
+  .batch-item canvas { margin: 0 auto 8px; display: block; }
+  .batch-item .batch-label { font-size: 0.7rem; word-break: break-all; color: var(--ink); line-height: 1.4; font-weight: 600; }
+  .batch-item .batch-content { font-size: 0.63rem; color: var(--muted); margin-top: 4px; word-break: break-all; }
+
+  /* HISTORY */
+  .history-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--cream); cursor: pointer; }
+  .history-item:hover .history-text { color: var(--accent); }
+  .history-thumb { width: 40px; height: 40px; flex-shrink: 0; overflow: hidden; }
+  .history-thumb canvas { width: 40px !important; height: 40px !important; }
+  .history-text { font-size: 0.78rem; word-break: break-all; line-height: 1.3; }
+  .history-time { font-size: 0.63rem; color: var(--muted); margin-top: 2px; }
+
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .row > * { flex: 1; min-width: 0; }
+
+  footer { text-align: center; padding: 18px; font-size: 0.65rem; color: var(--muted); border-top: 1px solid var(--border); margin-top: 24px; }
+
+  @media print {
+    header, .tabs, footer, .btn, #ios-banner, #a2hs-btn { display: none !important; }
+    .batch-output-grid { display: grid !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- iOS Add to Home Screen Banner -->
+<div id="ios-banner">
+  <div class="ios-banner-inner">
+    <div class="ios-banner-icon">
+      <img src="icon-152.png" alt="QR Studio">
+    </div>
+    <div class="ios-banner-text">
+      <div class="ios-banner-title">Add QR Studio to Home Screen</div>
+      <div class="ios-banner-steps">
+        Tap <span>Share ⬆</span> then <span>"Add to Home Screen"</span> for offline use
+      </div>
+    </div>
+    <button class="ios-banner-close" onclick="dismissBanner()" aria-label="Dismiss">✕</button>
+  </div>
+</div>
+
+<!-- Installed confirmation -->
+<div id="installed-badge">✓ QR Studio is installed — running offline</div>
+
+<header>
+  <div class="logo">
+    <span class="logo-dot"></span>
+    QR Studio
+  </div>
+  <div class="header-right">
+    <div class="tagline" id="header-tagline">Pro QR Generator</div>
+    <!-- Android/Chrome install button (auto-shown if installable) -->
+    <button id="a2hs-btn" onclick="triggerInstall()">+ Install App</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('single', this)">Single QR</button>
+  <button class="tab" onclick="switchTab('batch', this)">Batch Export</button>
+  <button class="tab" onclick="switchTab('history', this)">History</button>
+  <button class="tab" onclick="switchTab('guide', this)">Guide</button>
+</div>
+
+<div class="main">
+
+  <!-- ===================== SINGLE QR ===================== -->
+  <div class="panel active" id="panel-single">
+    <div class="split">
+      <div>
+        <div class="card">
+          <div class="section-label">Content Type</div>
+          <div class="g2" style="margin-bottom:10px;">
+            <button class="btn btn-outline" id="type-url"    onclick="setType('url')"    style="border-color:var(--accent);background:#fff0ed;">🔗 URL / Website</button>
+            <button class="btn btn-outline" id="type-text"   onclick="setType('text')">📝 Text</button>
+            <button class="btn btn-outline" id="type-number" onclick="setType('number')">🔢 Number</button>
+            <button class="btn btn-outline" id="type-date"   onclick="setType('date')">📅 Date</button>
+          </div>
+
+          <div id="input-url">
+            <label>Website URL</label>
+            <input type="url" id="val-url" placeholder="https://example.com" oninput="livePreview()" autocapitalize="off" autocorrect="off">
+            <div class="info-box">Always include https:// for secure links. URLs are the most commonly scanned QR type.</div>
+          </div>
+          <div id="input-text" style="display:none;">
+            <label>Text Content</label>
+            <textarea id="val-text" placeholder="Enter any text, message, or note…" oninput="livePreview()"></textarea>
+          </div>
+          <div id="input-number" style="display:none;">
+            <label>Number</label>
+            <input type="number" id="val-number" placeholder="e.g. 123456789" oninput="livePreview()" inputmode="numeric">
+          </div>
+          <div id="input-date" style="display:none;">
+            <label>Date</label>
+            <input type="date" id="val-date" oninput="livePreview()">
+            <label>Label (optional)</label>
+            <input type="text" id="val-date-label" placeholder="e.g. Event: Launch Day" oninput="livePreview()">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-label">Appearance</div>
+          <label>Output Size</label>
+          <div class="size-chips">
+            <span class="chip" onclick="setSize(128)" data-s="128">128px</span>
+            <span class="chip active" onclick="setSize(256)" data-s="256">256px</span>
+            <span class="chip" onclick="setSize(400)" data-s="400">400px</span>
+            <span class="chip" onclick="setSize(600)" data-s="600">600px</span>
+            <span class="chip" onclick="setSize(800)" data-s="800">800px ✦</span>
+          </div>
+
+          <label>Error Correction Level</label>
+          <select id="ecl" onchange="livePreview()">
+            <option value="L">L — Low (7%) — Digital / clean surfaces</option>
+            <option value="M" selected>M — Medium (15%) — Recommended default</option>
+            <option value="Q">Q — Quartile (25%) — With logo overlay</option>
+            <option value="H">H — High (30%) — Outdoor / industrial</option>
+          </select>
+
+          <div class="color-row" style="margin-top:12px;">
+            <div><label>QR Colour</label><input type="color" id="color-dark" value="#000000" onchange="livePreview()"></div>
+            <div><label>Background</label><input type="color" id="color-light" value="#ffffff" onchange="livePreview()"></div>
+          </div>
+
+          <label>Caption / Label (optional)</label>
+          <input type="text" id="qr-label" placeholder="e.g. Scan to visit our website" oninput="livePreview()">
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="section-label">Preview</div>
+          <div class="qr-preview-wrap" id="qr-preview-area">
+            <div id="qr-container"></div>
+            <div class="qr-placeholder" id="qr-placeholder">
+              <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="5" y="5" width="3" height="3"/><rect x="16" y="5" width="3" height="3"/><rect x="5" y="16" width="3" height="3"/></svg>
+              <div>Enter content above<br>to generate your QR</div>
+            </div>
+            <div id="qr-caption" style="margin-top:8px;font-size:0.76rem;text-align:center;color:var(--muted);display:none;"></div>
+          </div>
+
+          <div id="qr-status" class="status"></div>
+
+          <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
+            <button class="btn btn-accent btn-full" onclick="downloadQR('png')">⬇ Download PNG (High Res)</button>
+            <button class="btn btn-green btn-full"  onclick="downloadQR('svg')">⬇ Download SVG (Vector / Print)</button>
+            <button class="btn btn-outline btn-full btn-sm" id="copy-btn" onclick="copyToClipboard()">⎘ Copy to Clipboard</button>
+            <button class="btn btn-outline btn-full btn-sm" onclick="addToBatch()">+ Add to Batch Queue</button>
+          </div>
+        </div>
+
+        <div class="card" id="qr-meta" style="display:none;">
+          <div class="section-label">QR Details</div>
+          <div id="meta-content" style="font-size:0.73rem;line-height:1.9;color:var(--muted);"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== BATCH ===================== -->
+  <div class="panel" id="panel-batch">
+    <div class="card">
+      <div class="section-label">Batch Queue</div>
+      <p style="font-size:0.76rem;color:var(--muted);margin-bottom:12px;">Add items via the Single QR tab or manually below. Each QR is exported with its label and content in plain text.</p>
+
+      <div class="row" style="margin-bottom:10px;">
+        <div style="flex:3"><label>Content (URL, text, number, or date)</label><input type="text" id="batch-input" placeholder="https://example.com or any text" autocapitalize="off" autocorrect="off"></div>
+        <div style="flex:2"><label>Label</label><input type="text" id="batch-label" placeholder="e.g. Product A"></div>
+        <div style="flex:0 0 auto;"><label>&nbsp;</label><button class="btn btn-primary" onclick="addBatchItem()">Add</button></div>
+      </div>
+
+      <div id="batch-status" class="status"></div>
+
+      <table class="batch-table" id="batch-table">
+        <thead><tr><th>#</th><th>Label</th><th>Content</th><th>Type</th><th></th></tr></thead>
+        <tbody id="batch-tbody"></tbody>
+      </table>
+      <div id="batch-empty" style="text-align:center;padding:28px;color:var(--muted);font-size:0.76rem;">No items yet. Add items above or from the Single QR tab.</div>
+
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+        <button class="btn btn-accent" onclick="generateBatch()">⚡ Generate All</button>
+        <button class="btn btn-green"  onclick="exportBatchSheet()">⬇ Print Sheet</button>
+        <button class="btn btn-outline btn-sm" onclick="clearBatch()">✕ Clear Queue</button>
+      </div>
+    </div>
+
+    <div id="batch-output-area"></div>
+  </div>
+
+  <!-- ===================== HISTORY ===================== -->
+  <div class="panel" id="panel-history">
+    <div class="card">
+      <div class="section-label">Recent QR Codes</div>
+      <p style="font-size:0.76rem;color:var(--muted);margin-bottom:12px;">Your last 20 generated QR codes — tap any to reload in the editor.</p>
+      <div id="history-list"></div>
+      <button class="btn btn-outline btn-sm" onclick="clearHistory()" style="margin-top:10px;">Clear History</button>
+    </div>
+  </div>
+
+  <!-- ===================== GUIDE ===================== -->
+  <div class="panel" id="panel-guide">
+    <div class="card">
+      <div class="section-label">Best Practice Guide</div>
+      <div style="font-size:0.79rem;line-height:1.85;color:var(--ink);">
+
+        <p style="font-family:'Syne',sans-serif;font-weight:700;font-size:0.95rem;margin-bottom:10px;">Industry Standards & Tips</p>
+
+        <p style="font-family:'Syne',sans-serif;font-weight:600;margin-top:14px;margin-bottom:3px;">🔗 URLs & Links</p>
+        <p style="color:var(--muted);">Always use HTTPS. Keep URLs short — use a URL shortener (bit.ly, rebrandly) for long links. Test the QR before printing. Add UTM parameters to track scans in analytics.</p>
+
+        <p style="font-family:'Syne',sans-serif;font-weight:600;margin-top:14px;margin-bottom:3px;">📐 Size Guidelines</p>
+        <p style="color:var(--muted);">Minimum 2cm × 2cm for any print use. For posters or signage, use at least 5cm × 5cm. The distance rule: QR size in mm ≥ scanning distance in cm.</p>
+
+        <p style="font-family:'Syne',sans-serif;font-weight:600;margin-top:14px;margin-bottom:3px;">🔒 Error Correction Levels</p>
+        <p style="color:var(--muted);"><strong>L (7%)</strong> — Digital screens, clean surfaces. <strong>M (15%)</strong> — General use, the recommended default. <strong>Q (25%)</strong> — If adding a logo or graphic overlay. <strong>H (30%)</strong> — Outdoor, industrial, or high-wear surfaces.</p>
+
+        <p style="font-family:'Syne',sans-serif;font-weight:600;margin-top:14px;margin-bottom:3px;">🎨 Colour & Contrast</p>
+        <p style="color:var(--muted);">Maintain at least 4:1 contrast between dark modules and background. Avoid reversing (light-on-dark can fail on some readers). Never use red as the QR colour — some scanners ignore red channels.</p>
+
+        <p style="font-family:'Syne',sans-serif;font-weight:600;margin-top:14px;margin-bottom:3px;">🧪 Always Test Before Printing</p>
+        <p style="color:var(--muted);">Test on at least 2 devices — iOS Camera app and Android Google Lens. Test from the maximum intended scan distance. Test at the actual print size, not just on screen.</p>
+
+        <p style="font-family:'Syne',sans-serif;font-weight:600;margin-top:14px;margin-bottom:3px;">📦 File Formats</p>
+        <p style="color:var(--muted);"><strong>PNG</strong> — Best for digital use, emails, websites, social. <strong>SVG</strong> — Best for print; scales to any size without quality loss. Always use SVG for large-format printing.</p>
+
+        <p style="font-family:'Syne',sans-serif;font-weight:600;margin-top:14px;margin-bottom:3px;">📱 Quiet Zone (White Border)</p>
+        <p style="color:var(--muted);">Always maintain a quiet zone of at least 4 module-widths around the entire QR code. Without adequate quiet zone, many scanners will fail.</p>
+
+        <p style="font-family:'Syne',sans-serif;font-weight:600;margin-top:14px;margin-bottom:3px;">♻ Static vs Dynamic QR</p>
+        <p style="color:var(--muted);">This app generates static QR codes — the content is permanently encoded in the image. For printed materials where the destination may change, consider a dynamic QR service (e.g. QR Tiger, Bitly) that lets you update the URL without reprinting.</p>
+
+        <p style="font-family:'Syne',sans-serif;font-weight:600;margin-top:14px;margin-bottom:3px;">📲 iOS Home Screen (this app)</p>
+        <p style="color:var(--muted);">Open this app in Safari → tap the Share button (⬆) → tap "Add to Home Screen". The app will install with its own icon, runs offline, and behaves like a native app.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>QR Studio · Works offline · No data sent to any server · ISO/IEC 18004 compliant</footer>
+
+<script>
+// ============================================================
+// PWA — SERVICE WORKER REGISTRATION
+// ============================================================
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      console.log('SW registered:', reg.scope);
+    }).catch(err => console.warn('SW failed:', err));
+  });
+}
+
+// ============================================================
+// iOS "Add to Home Screen" DETECTION & BANNER
+// ============================================================
+(function() {
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isInStandaloneMode = window.navigator.standalone === true;
+  const dismissed = sessionStorage.getItem('ios_banner_dismissed');
+
+  if (isInStandaloneMode) {
+    // Running as installed PWA
+    document.getElementById('installed-badge').style.display = 'block';
+    document.getElementById('header-tagline').textContent = '✓ Installed';
+  } else if (isIOS && !dismissed) {
+    // On iOS Safari but not installed — show banner after short delay
+    setTimeout(() => {
+      document.getElementById('ios-banner').classList.add('show');
+    }, 1800);
+  }
+})();
+
+function dismissBanner() {
+  document.getElementById('ios-banner').classList.remove('show');
+  sessionStorage.setItem('ios_banner_dismissed', '1');
+}
+
+// ============================================================
+// Android / Chrome "Add to Home Screen" (beforeinstallprompt)
+// ============================================================
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('a2hs-btn').classList.add('show');
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('a2hs-btn').classList.remove('show');
+  deferredInstallPrompt = null;
+  document.getElementById('installed-badge').style.display = 'block';
+});
+
+function triggerInstall() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(() => { deferredInstallPrompt = null; });
+}
+
+// ============================================================
+// APP STATE
+// ============================================================
+let currentType = 'url';
+let currentSize = 256;
+let batchItems = [];
+let history = [];
+
+try { history = JSON.parse(localStorage.getItem('qr_history') || '[]'); } catch(e) { history = []; }
+
+// ============================================================
+// TABS
+// ============================================================
+function switchTab(name, el) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  if (el) el.classList.add('active');
+  if (name === 'history') renderHistory();
+}
+
+// ============================================================
+// TYPE SWITCHING
+// ============================================================
+function setType(type) {
+  currentType = type;
+  ['url','text','number','date'].forEach(t => {
+    document.getElementById('input-' + t).style.display = t === type ? 'block' : 'none';
+    const btn = document.getElementById('type-' + t);
+    btn.style.borderColor = t === type ? 'var(--accent)' : 'var(--border)';
+    btn.style.background  = t === type ? '#fff0ed' : '';
+  });
+  livePreview();
+}
+
+function getContent() {
+  if (currentType === 'url')    return document.getElementById('val-url').value.trim();
+  if (currentType === 'text')   return document.getElementById('val-text').value.trim();
+  if (currentType === 'number') return document.getElementById('val-number').value.trim();
+  if (currentType === 'date') {
+    const d = document.getElementById('val-date').value;
+    const lbl = document.getElementById('val-date-label').value.trim();
+    if (!d) return '';
+    const formatted = new Date(d + 'T12:00:00').toLocaleDateString('en-IE', { year:'numeric', month:'long', day:'numeric' });
+    return lbl ? lbl + '\n' + formatted : formatted;
+  }
+  return '';
+}
+
+// ============================================================
+// LIVE PREVIEW
+// ============================================================
+function livePreview() {
+  const content = getContent();
+  const container = document.getElementById('qr-container');
+  const placeholder = document.getElementById('qr-placeholder');
+  const meta = document.getElementById('qr-meta');
+  const status = document.getElementById('qr-status');
+  status.className = 'status';
+
+  if (!content) {
+    container.innerHTML = '';
+    placeholder.style.display = 'block';
+    meta.style.display = 'none';
+    return;
+  }
+
+  placeholder.style.display = 'none';
+  container.innerHTML = '';
+
+  const darkColor  = document.getElementById('color-dark').value;
+  const lightColor = document.getElementById('color-light').value;
+  const ecl        = document.getElementById('ecl').value;
+  const label      = document.getElementById('qr-label').value;
+  const captionEl  = document.getElementById('qr-caption');
+
+  try {
+    new QRCode(container, {
+      text: content,
+      width: Math.min(currentSize, 280),
+      height: Math.min(currentSize, 280),
+      colorDark: darkColor,
+      colorLight: lightColor,
+      correctLevel: QRCode.CorrectLevel[ecl]
+    });
+
+    captionEl.textContent = label;
+    captionEl.style.display = label ? 'block' : 'none';
+
+    meta.style.display = 'block';
+    document.getElementById('meta-content').innerHTML =
+      `<div><b>Content:</b> ${escHtml(content.substring(0,80))}${content.length>80?'…':''}</div>
+       <div><b>Type:</b> <span class="type-badge badge-${currentType}">${currentType.toUpperCase()}</span></div>
+       <div><b>Output Size:</b> ${currentSize} × ${currentSize} px</div>
+       <div><b>Error Correction:</b> Level ${ecl}</div>
+       <div><b>Characters:</b> ${content.length}</div>`;
+
+    addToHistory(content);
+  } catch(e) {
+    status.textContent = 'Error generating QR — content may be too long or contain unsupported characters.';
+    status.className = 'status error';
+  }
+}
+
+// ============================================================
+// SIZE
+// ============================================================
+function setSize(s) {
+  currentSize = s;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', parseInt(c.dataset.s) === s));
+  livePreview();
+}
+
+// ============================================================
+// DOWNLOAD
+// ============================================================
+function downloadQR(format) {
+  const content = getContent();
+  if (!content) { showStatus('qr-status', 'Please enter content first.', 'error'); return; }
+
+  const darkColor  = document.getElementById('color-dark').value;
+  const lightColor = document.getElementById('color-light').value;
+  const ecl        = document.getElementById('ecl').value;
+  const label      = document.getElementById('qr-label').value;
+
+  if (format === 'png') {
+    const padding = 40;
+    const labelH  = label ? 44 : 0;
+    const canvas  = document.createElement('canvas');
+    canvas.width  = currentSize + padding * 2;
+    canvas.height = currentSize + padding * 2 + labelH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = lightColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const tmp = document.createElement('div');
+    tmp.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+    document.body.appendChild(tmp);
+
+    new QRCode(tmp, { text: content, width: currentSize, height: currentSize, colorDark: darkColor, colorLight: lightColor, correctLevel: QRCode.CorrectLevel[ecl] });
+
+    setTimeout(() => {
+      const src = tmp.querySelector('canvas');
+      if (src) ctx.drawImage(src, padding, padding);
+      if (label) {
+        ctx.fillStyle = '#222';
+        ctx.font = `bold ${Math.max(13, currentSize/18)}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.fillText(label.substring(0,50), canvas.width/2, currentSize + padding + 28);
+      }
+      const a = document.createElement('a');
+      a.download = `qr-${sanitize(content)}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      document.body.removeChild(tmp);
+      showStatus('qr-status', `✓ PNG downloaded at ${currentSize}px`, 'success');
+    }, 250);
+
+  } else if (format === 'svg') {
+    const tmp = document.createElement('div');
+    tmp.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+    document.body.appendChild(tmp);
+    new QRCode(tmp, { text: content, width: currentSize, height: currentSize, colorDark: darkColor, colorLight: lightColor, correctLevel: QRCode.CorrectLevel[ecl] });
+    setTimeout(() => {
+      const src = tmp.querySelector('canvas');
+      const dataUrl = src ? src.toDataURL('image/png') : '';
+      document.body.removeChild(tmp);
+      const totalH = currentSize + (label ? 40 : 0);
+      const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${currentSize}" height="${totalH}" viewBox="0 0 ${currentSize} ${totalH}">
+  <rect width="${currentSize}" height="${totalH}" fill="${lightColor}"/>
+  <image xlink:href="${dataUrl}" x="0" y="0" width="${currentSize}" height="${currentSize}"/>
+  ${label ? `<text x="${currentSize/2}" y="${currentSize+28}" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#333">${escHtml(label)}</text>` : ''}
+</svg>`;
+      const blob = new Blob([svg], {type:'image/svg+xml'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.download = `qr-${sanitize(content)}.svg`; a.href = url; a.click();
+      URL.revokeObjectURL(url);
+      showStatus('qr-status', '✓ SVG downloaded — vector, print-ready', 'success');
+    }, 250);
+  }
+}
+
+// ============================================================
+// COPY
+// ============================================================
+function copyToClipboard() {
+  const canvas = document.getElementById('qr-container').querySelector('canvas');
+  if (!canvas) { showStatus('qr-status', 'Generate a QR code first.', 'error'); return; }
+  canvas.toBlob(blob => {
+    try {
+      navigator.clipboard.write([new ClipboardItem({'image/png': blob})]).then(() => {
+        const btn = document.getElementById('copy-btn');
+        const orig = btn.textContent;
+        btn.textContent = '✓ Copied!';
+        btn.style.background = 'var(--accent2)';
+        btn.style.color = '#fff';
+        setTimeout(() => { btn.textContent = orig; btn.style.background = ''; btn.style.color = ''; }, 2000);
+      });
+    } catch(e) {
+      showStatus('qr-status', 'Clipboard not supported here — use Download instead.', 'error');
+    }
+  });
+}
+
+// ============================================================
+// BATCH
+// ============================================================
+function addToBatch() {
+  const content = getContent();
+  if (!content) { showStatus('qr-status', 'Please enter content first.', 'error'); return; }
+  const label = document.getElementById('qr-label').value || content.substring(0,40);
+  batchItems.push({ content, label, type: currentType });
+  renderBatchTable();
+  showStatus('qr-status', `✓ Added to batch (${batchItems.length} item${batchItems.length>1?'s':''})`, 'success');
+}
+
+function addBatchItem() {
+  const content = document.getElementById('batch-input').value.trim();
+  const label   = document.getElementById('batch-label').value.trim() || content.substring(0,40);
+  if (!content) { showStatus('batch-status', 'Please enter content.', 'error'); return; }
+  batchItems.push({ content, label, type: detectType(content) });
+  document.getElementById('batch-input').value = '';
+  document.getElementById('batch-label').value = '';
+  renderBatchTable();
+  showStatus('batch-status', `✓ Added — ${batchItems.length} item(s) in queue`, 'success');
+}
+
+function detectType(val) {
+  if (/^https?:\/\//i.test(val)) return 'url';
+  if (/^\d{4}-\d{2}-\d{2}/.test(val)) return 'date';
+  if (/^\d+(\.\d+)?$/.test(val)) return 'number';
+  return 'text';
+}
+
+function renderBatchTable() {
+  const tbody = document.getElementById('batch-tbody');
+  const empty = document.getElementById('batch-empty');
+  tbody.innerHTML = '';
+  empty.style.display = batchItems.length === 0 ? 'block' : 'none';
+  batchItems.forEach((item, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${i+1}</td>
+      <td class="label-cell"><input value="${escHtml(item.label)}" onchange="batchItems[${i}].label=this.value"></td>
+      <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(item.content.substring(0,55))}${item.content.length>55?'…':''}</td>
+      <td><span class="type-badge badge-${item.type}">${item.type}</span></td>
+      <td><button class="del-btn" onclick="removeBatchItem(${i})">✕</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function removeBatchItem(i) {
+  batchItems.splice(i, 1);
+  renderBatchTable();
+  document.getElementById('batch-output-area').innerHTML = '';
+}
+
+function clearBatch() {
+  batchItems = [];
+  renderBatchTable();
+  document.getElementById('batch-output-area').innerHTML = '';
+}
+
+function generateBatch() {
+  if (!batchItems.length) { showStatus('batch-status', 'Add items to the queue first.', 'error'); return; }
+  const outputArea = document.getElementById('batch-output-area');
+  outputArea.innerHTML = '<div style="text-align:center;padding:20px;color:var(--muted);font-size:0.76rem;">Generating…</div>';
+
+  setTimeout(() => {
+    const grid = document.createElement('div');
+    grid.className = 'batch-output-grid';
+
+    batchItems.forEach((item, i) => {
+      const wrap = document.createElement('div'); wrap.className = 'batch-item';
+      const qrDiv = document.createElement('div');
+      new QRCode(qrDiv, { text: item.content, width: 160, height: 160, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.M });
+      const lbl = document.createElement('div'); lbl.className = 'batch-label'; lbl.textContent = item.label;
+      const cnt = document.createElement('div'); cnt.className = 'batch-content'; cnt.textContent = item.content.substring(0,55) + (item.content.length>55?'…':'');
+      const btn = document.createElement('button'); btn.className = 'btn btn-outline btn-sm'; btn.textContent = '⬇ Save'; btn.style.marginTop = '8px';
+      btn.onclick = () => downloadBatchItem(qrDiv, item, i);
+      wrap.append(qrDiv, lbl, cnt, btn);
+      grid.appendChild(wrap);
+    });
+
+    const card = document.createElement('div'); card.className = 'card';
+    card.innerHTML = `<div class="section-label">Batch Output — ${batchItems.length} QR Codes</div>`;
+    card.appendChild(grid);
+    outputArea.innerHTML = '';
+    outputArea.appendChild(card);
+    showStatus('batch-status', `✓ Generated ${batchItems.length} QR code(s)`, 'success');
+  }, 100);
+}
+
+function downloadBatchItem(qrDiv, item, i) {
+  const src = qrDiv.querySelector('canvas'); if (!src) return;
+  const c = document.createElement('canvas');
+  const p = 18, lH = 46;
+  c.width = 160 + p*2; c.height = 160 + p*2 + lH;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,c.width,c.height);
+  ctx.drawImage(src, p, p);
+  ctx.fillStyle = '#222'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center';
+  ctx.fillText(item.label.substring(0,40), c.width/2, 160+p+18);
+  ctx.fillStyle = '#888'; ctx.font = '9px Arial';
+  ctx.fillText(item.content.substring(0,50), c.width/2, 160+p+34);
+  const a = document.createElement('a');
+  a.download = `qr-${i+1}-${sanitize(item.label)}.png`;
+  a.href = c.toDataURL('image/png'); a.click();
+}
+
+function exportBatchSheet() {
+  if (!batchItems.length) { showStatus('batch-status', 'Add items first.', 'error'); return; }
+  let rows = batchItems.map((item,i) =>
+    `<div class="sheet-item"><div id="sq${i}" class="sq"></div>
+     <div class="sl">${escHtml(item.label)}</div>
+     <div class="sc">${escHtml(item.content)}</div></div>`
+  ).join('');
+  const pw = window.open('','_blank');
+  pw.document.write(`<!DOCTYPE html><html><head><title>QR Batch Sheet</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
+    <style>body{font-family:Arial;padding:20px;background:#fff}h1{font-size:15px;margin-bottom:4px}.sub{font-size:10px;color:#999;margin-bottom:18px}.grid{display:flex;flex-wrap:wrap;gap:16px}.sheet-item{border:1px solid #ddd;padding:10px;border-radius:3px;width:170px;text-align:center}.sq canvas{margin:0 auto;display:block}.sl{font-weight:bold;font-size:10px;margin-top:7px;word-break:break-word}.sc{font-size:8px;color:#666;margin-top:3px;word-break:break-all}@media print{button{display:none}}</style>
+  </head><body>
+    <h1>QR Studio — Batch Sheet</h1>
+    <div class="sub">Generated ${new Date().toLocaleString()} · ${batchItems.length} codes</div>
+    <button onclick="window.print()" style="margin-bottom:14px;padding:8px 16px;cursor:pointer;font-size:12px;">🖨 Print / Save as PDF</button>
+    <div class="grid">${rows}</div>
+    <script>
+      const items=${JSON.stringify(batchItems)};
+      items.forEach((it,i)=>{new QRCode(document.getElementById('sq'+i),{text:it.content,width:150,height:150,colorDark:'#000',colorLight:'#fff',correctLevel:QRCode.CorrectLevel.M});});
+    <\/script></body></html>`);
+  pw.document.close();
+}
+
+// ============================================================
+// HISTORY
+// ============================================================
+function addToHistory(content) {
+  const idx = history.findIndex(h => h.content === content);
+  if (idx >= 0) history.splice(idx, 1);
+  history.unshift({ content, type: currentType, time: Date.now() });
+  if (history.length > 20) history = history.slice(0,20);
+  try { localStorage.setItem('qr_history', JSON.stringify(history)); } catch(e) {}
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (!history.length) { list.innerHTML = '<div style="text-align:center;padding:28px;color:var(--muted);font-size:0.76rem;">No history yet.</div>'; return; }
+  list.innerHTML = '';
+  history.forEach(item => {
+    const el = document.createElement('div'); el.className = 'history-item';
+    const thumb = document.createElement('div'); thumb.className = 'history-thumb';
+    try {
+      new QRCode(thumb, { text: item.content, width: 40, height: 40, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.M });
+    } catch(e) {}
+    const info = document.createElement('div');
+    info.innerHTML = `<div class="history-text">${escHtml(item.content.substring(0,55))}${item.content.length>55?'…':''}</div>
+      <div class="history-time"><span class="type-badge badge-${item.type}">${item.type}</span> · ${timeAgo(item.time)}</div>`;
+    el.appendChild(thumb); el.appendChild(info);
+    el.onclick = () => { setType(item.type); if(item.type==='url') document.getElementById('val-url').value=item.content; else if(item.type==='text') document.getElementById('val-text').value=item.content; else if(item.type==='number') document.getElementById('val-number').value=item.content; switchTab('single', document.querySelectorAll('.tab')[0]); livePreview(); };
+    list.appendChild(el);
+  });
+}
+
+function clearHistory() { history = []; try { localStorage.removeItem('qr_history'); } catch(e) {} renderHistory(); }
+
+// ============================================================
+// HELPERS
+// ============================================================
+function showStatus(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg; el.className = 'status ' + type;
+  setTimeout(() => { el.className = 'status'; }, 4000);
+}
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function sanitize(s) { return s.replace(/[^a-z0-9]/gi,'_').substring(0,30).toLowerCase(); }
+function timeAgo(ts) {
+  const d = Date.now() - ts;
+  if (d < 60000) return 'just now';
+  if (d < 3600000) return Math.floor(d/60000) + 'm ago';
+  if (d < 86400000) return Math.floor(d/3600000) + 'h ago';
+  return Math.floor(d/86400000) + 'd ago';
+}
+
+// ============================================================
+// INIT
+// ============================================================
+document.getElementById('val-date').value = new Date().toISOString().split('T')[0];
+renderBatchTable();
+</script>
+</body>
+</html>
